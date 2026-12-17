@@ -8,6 +8,7 @@ import { SchoolDialog, type Mode } from '../SchoolDialog'
 export default function Home(){
   const root = useRef<HTMLElement>(null)
   const [explore,setExplore] = useState(false)
+  const [searchVisible,showSearch] = useState(false)
   const [paused,pause]=useState(false)
   const [query,setQuery] = useState('')
   const [selected,pick] = useState<School>()
@@ -16,7 +17,10 @@ export default function Home(){
   const choose = useCallback((school:School)=>{previous.current=mode;pick(school);open('detail')},[mode])
   useEffect(()=>{
     const engine=(window as Window & {ScrollCraft?:{mount:(el:HTMLElement)=>{destroy:()=>void}}}).ScrollCraft?.mount(root.current!)
-    const onScroll=()=>setExplore(window.scrollY>innerHeight*.51)
+    const onScroll=()=>{
+      showSearch(window.scrollY>innerHeight*.22)
+      setExplore(window.scrollY>innerHeight*.51)
+    }
     onScroll()
     window.addEventListener('scroll',onScroll,{passive:true})
     return ()=>{window.removeEventListener('scroll',onScroll);engine?.destroy()}
@@ -39,14 +43,14 @@ export default function Home(){
           <h1>학교 정찰 <span>AI</span></h1>
           <p>입학 정보부터 학교 행사까지, AI가 한눈에 정리해 드려요.</p>
         </div>
-        <form className="main-search" onSubmit={e=>{e.preventDefault();open('search')}}>
+        <form className="main-search" inert={!searchVisible} aria-hidden={!searchVisible} onSubmit={e=>{e.preventDefault();open('search')}}>
           <Search aria-hidden="true"/>
           <input aria-label="학교 이름" name="school" placeholder="학교 이름을 입력해 주세요" autoComplete="off" value={query} onChange={e=>{setQuery(e.target.value);open('search')}} onClick={()=>open('search')}/>
           <button aria-label="학교 검색"><ArrowRight/></button>
         </form>
         {explore&&<button className="pause" onClick={()=>pause(!paused)} aria-label={paused?'학교 이름 흐름 재생':'학교 이름 흐름 일시정지'}>{paused?<Play/>:<Pause/>}</button>}
         <button className="browse" onClick={()=>explore?top():window.scrollTo({top:document.body.scrollHeight})}>
-          {explore?<><ChevronUp/>처음으로</>:<>전국 학교 둘러보기<ChevronDown/></>}
+          {explore?<><ChevronUp/>처음으로</>:<>전국 학교 검색하기<ChevronDown/></>}
         </button>
         <SchoolBands visible={explore} pick={choose}/>
       </div>

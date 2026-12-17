@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, Bookmark, CalendarDays, ChevronRight, ExternalLink, GraduationCap, MapPin, Phone, Radar, School as SchoolIcon, Search, X } from 'lucide-react'
-import { levels, search, type School, type Info, type Report } from './schools'
+import { ArrowLeft, Bookmark, ChevronRight, ExternalLink, GraduationCap, Radar, School as SchoolIcon, Search, X } from 'lucide-react'
+import { levels, search, type School } from './schools'
+import { Detail } from './Detail'
 
 export type Mode = ''|'search'|'saved'|'help'|'detail'
 type Props = {mode:Mode;back:Mode;open:(m:Mode)=>void;school?:School;query:string;setQuery:(s:string)=>void;choose:(s:School)=>void}
@@ -56,7 +57,7 @@ export function SchoolDialog({mode,open,back,school,query,setQuery,choose}:Props
       .catch(()=>{if(!ac.signal.aborted)setChecking('추가 검색을 할 수 없어요. 학교 이름을 다시 입력해 주세요.')}),380)
     return ()=>{clearTimeout(timer);ac.abort()}
   },[matches.length,level,mode,query])
-  return <dialog ref={dialog} aria-labelledby="modal-title" onCancel={e=>{e.preventDefault();open('')}} onClick={e=>{if(e.target===dialog.current)open('')}}>
+  return <dialog ref={dialog} className={mode==='detail'?'wide':''} aria-labelledby="modal-title" onCancel={e=>{e.preventDefault();open('')}} onClick={e=>{if(e.target===dialog.current)open('')}}>
     <div className="panel">
       <div className="panel-top">
         {mode==='detail'&&<button className="icon" aria-label="뒤로" onClick={()=>open(back||'search')}><ArrowLeft/></button>}
@@ -98,60 +99,11 @@ export function SchoolDialog({mode,open,back,school,query,setQuery,choose}:Props
 function Help(){
   return <div className="help">
     <h3>학교 찾기</h3><p>학교 이름이나 지역을 입력해 보세요. 같은 이름의 학교는 주소로 구분해요. 첫 화면에서 아래로 스크롤해 움직이는 학교 이름을 바로 선택할 수도 있어요.</p>
-    <h3>학교별 소식</h3><p>학교를 선택하면 AI가 공개된 입학 정보와 재학생 공지를 찾아 요약해요. 같은 날 최대 6시간 동안 요약을 다시 사용해요. 학교가 공지를 공개하지 않거나 검색에 잡히지 않으면 누락될 수 있어요. 신청 기간과 자격은 꼭 원문에서 확인해 주세요.</p>
+    <h3>학교별 소식</h3><p>학교를 선택하면 입학·전형, 교육·진로, 학사·행사, 장학·지원 자료를 각각 찾아 AI가 정리해요. 초·중·고는 나이스에서 앞으로 6주간의 학사일정과 가까운 중식 메뉴도 조회해요. 학교별로 공개 범위가 달라요. 같은 날 최대 6시간 동안 요약을 다시 사용하므로 신청 기간과 자격은 원문에서 확인해 주세요.</p>
     <h3>관심 학교와 최근 기록</h3><p>책갈피로 저장한 관심 학교와 최근 본 학교는 이 브라우저에만 남아요. 관심 학교에서 책갈피를 다시 누르면 해제돼요.</p>
     <h3>학교 명단과 일정 출처</h3><p>전국 초·중·고 표준 명단과 대학·대학원 명단을 사용해요. 특수학교 등 명단에 없는 학교는 검색 결과가 없을 때 나이스에서 추가로 찾아요.</p>
     <a href={sources.school} target="_blank" rel="noreferrer">공공데이터포털 · 전국초중등학교위치표준데이터 <ExternalLink/></a>
     <a href={sources.uni} target="_blank" rel="noreferrer">대학알리미 · 대학명 검색 <ExternalLink/></a>
     <a href={sources.neis} target="_blank" rel="noreferrer">나이스 교육정보 개방 포털 · 학교기본정보와 학사일정 <ExternalLink/></a>
   </div>
-}
-
-function Detail({school:s,marked,toggle}:{school:School;marked:boolean;toggle:()=>void}){
-  const [info,setInfo]=useState<Info>()
-  const [report,setReport]=useState<Report>()
-  const [failure,setFailure]=useState('')
-  const [attempt,retry]=useState(0)
-  const university=s.id.startsWith('U')
-  useEffect(()=>{
-    const ac=new AbortController()
-    setFailure('')
-    const timer=setTimeout(()=>{
-      load<Info>('info/'+s.id,ac.signal).then(setInfo).catch(()=>{if(!ac.signal.aborted)setInfo({status:'error',events:[]})})
-      load<Report>('report/'+s.id,ac.signal,'POST').then(setReport).catch(e=>{if(!ac.signal.aborted)setFailure(e.message)})
-    },60)
-    return ()=>{clearTimeout(timer);ac.abort()}
-  },[s.id,attempt])
-  const link=(term:string)=>'https://search.naver.com/search.naver?query='+encodeURIComponent(`${s.name} ${university?'':s.address.split(' ').slice(0,2).join(' ')} ${term}`)
-  return <article>
-    <div className="identity"><div><small>{s.sector} · {s.kind}</small><h3>{s.name}</h3></div>
-      <button className={'icon heart '+(marked?'marked':'')} aria-label={marked?'관심 학교 해제':'관심 학교 저장'} aria-pressed={marked} onClick={toggle}><Bookmark fill={marked?'currentColor':'none'}/></button>
-    </div>
-    <div className="location"><MapPin/>{s.address}</div>
-    <div className="contact">
-      <a href={info?.website||link('홈페이지')} target="_blank" rel="noreferrer">{info?.website?'학교 홈페이지':'홈페이지 찾기'}<ArrowUpRight/></a>
-      {info?.phone&&<a href={'tel:'+info.phone}><Phone/>{info.phone}</a>}
-    </div>
-    {!university&&<section className="schedule"><h4><CalendarDays/>다가오는 학사일정 <small>4주 이내</small></h4>
-      {!info?<p>학사일정을 확인하고 있어요…</p>:<>
-        {info.events.map(event=><div className="event" key={event.name+event.date}><time>{event.date}</time>{event.name}</div>)}
-        {info.status==='error'?<p>일부 일정을 불러오지 못했어요. <button onClick={()=>retry(n=>n+1)}>다시 시도</button></p>:!info.events.length&&<p>나이스에서 확인할 수 있는 일정이 없어요.</p>}
-        <a href={sources.neis} target="_blank" rel="noreferrer">나이스 교육정보 개방 포털 <ExternalLink/></a>
-      </>}
-    </section>}
-    <section className="summary"><h4><Radar/>AI 정찰 요약 <small>{report?.date}</small></h4>
-      {failure?<p role="alert">{failure} <button onClick={()=>retry(n=>n+1)}>다시 시도</button></p>:!report?<p className="loading" role="status">입학 안내와 학교 소식을 찾고 있어요…</p>:<>
-        {(['입학','학교생활'] as const).map((type,i)=>{
-          const items=report.items.filter(item=>item.type===type)
-          const term=i?'행사 및 공지사항':'입학 정보'
-          return <section key={type} className="topic"><h5>{term}</h5>
-            {items.length?items.map((item,n)=><div className="news" key={n}><strong>{item.title}</strong><p>{item.body}</p><a href={item.url} target="_blank" rel="noreferrer">{item.source} <ExternalLink/></a></div>):<p>현재 공개 자료에서 확인하지 못했어요.</p>}
-            {!items.length&&<a href={link(term)} target="_blank" rel="noreferrer">{term} 직접 검색 <ArrowUpRight/></a>}
-          </section>
-        })}
-        <p className="caption">AI 요약에는 오류나 누락이 있을 수 있어요. 중요한 일정은 원문에서 확인해 주세요.</p>
-      </>}
-    </section>
-    <p className="caption">학교 명단 출처 · <a href={university?sources.uni:s.id.startsWith('N')?sources.neis:sources.school} target="_blank" rel="noreferrer">{university?'대학알리미':s.id.startsWith('N')?'나이스':'공공데이터포털'} <ExternalLink/></a></p>
-  </article>
 }
